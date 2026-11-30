@@ -20,6 +20,7 @@ namespace qlqpc::game
         inline constexpr uintptr_t addr_fons_bounds_color_skip = 0x00443DBF;             // return target after RE_SetColor in fonsTextBounds
         inline constexpr uintptr_t addr_fons_draw_text = 0x00444360;                     // fonsDrawText
         inline constexpr uintptr_t addr_rb_begin_surface = 0x00451A80;                   // RB_BeginSurface
+        inline constexpr uintptr_t addr_rb_fog_pass = 0x00452020;                        // RB_FogPass
         inline constexpr uintptr_t addr_rb_iterate_post_colors = 0x00452A8C;             // RB_IterateStagesGeneric post-ComputeColors/ComputeTexCoords
         inline constexpr uintptr_t addr_rb_surface_lightning = 0x0045C540;               // RB_SurfaceLightningBolt
         inline constexpr uintptr_t addr_qgl_shutdown = 0x00470200;                       // QGL_Shutdown
@@ -137,7 +138,9 @@ namespace qlqpc::game
         inline constexpr uintptr_t addr_tess_svars_colors = 0x0170B240;                  // uint8_t[SHADER_MAX_VERTEXES][4] tess.svars.colors
         inline constexpr uintptr_t addr_tess_num_vertexes = 0x01716DD4;                  // int tess.numVertexes
         inline constexpr uintptr_t addr_tr_world_ptr = 0x01716EC4;                       // world_t* tr.world
+        inline constexpr uintptr_t addr_backend_refdef_rdflags = 0x01745AD0;             // int backEnd.refdef.rdflags
         inline constexpr uintptr_t addr_backend_current_entity = 0x01745F20;             // trRefEntity_t* backEnd.currentEntity
+        inline constexpr uintptr_t addr_backend_projection2d = 0x01745F28;               // qboolean backEnd.projection2D
     }
 
     // cgamex86.dll addresses at preferred base 0x10000000

@@ -3,6 +3,7 @@
 #include "cvars/cvars.hpp"
 #include "game/game.hpp"
 #include "util/hook_engine.hpp"
+#include "visuals/fog_logic.hpp"
 #include "visuals/lightning_logic.hpp"
 
 #include <algorithm>
@@ -14,6 +15,7 @@ namespace qlqpc::visuals
     namespace
     {
         util::inline_hook hook_rb_begin_surface{};
+        util::inline_hook hook_rb_fog_pass{};
         util::inline_hook hook_rb_surface_lightning_bolt{};
         util::inline_hook hook_fons_draw_text{};
         util::mid_hook hook_rb_iterate_post_colors{};
@@ -70,6 +72,24 @@ namespace qlqpc::visuals
                 }
             }
             world_fog_patched = false;
+        }
+
+        struct backend_fog_context
+        {
+            bool projection_2d = false;
+            int refdef_rdflags = 0;
+        };
+
+        backend_fog_context read_backend_fog_context()
+        {
+            const auto* const proj2d_ptr =
+                game::exe_ptr<const int>(game::exe::addr_backend_projection2d);
+            const auto* const rdflags_ptr =
+                game::exe_ptr<const int>(game::exe::addr_backend_refdef_rdflags);
+            return {
+                (proj2d_ptr != nullptr && *proj2d_ptr != 0),
+                (rdflags_ptr != nullptr) ? *rdflags_ptr : 0,
+            };
         }
 
         void __cdecl hk_rb_begin_surface(void* shader, int fog_num)
@@ -133,9 +153,15 @@ namespace qlqpc::visuals
 
                             if (fog_num == 0)
                             {
+                                const backend_fog_context fog_ctx = read_backend_fog_context();
                                 const float sort = *reinterpret_cast<const float*>(reinterpret_cast<uintptr_t>(shader) + game::shader_off::sort);
                                 const int fog_pass = *reinterpret_cast<const int*>(reinterpret_cast<uintptr_t>(shader) + game::shader_off::fog_pass);
-                                if (fog_pass != 0 && sort > 2.5f && sort < 14.0f)
+                                if (should_inject_custom_world_fog(
+                                        fog_num,
+                                        fog_ctx.projection_2d,
+                                        fog_ctx.refdef_rdflags,
+                                        fog_pass,
+                                        sort))
                                 {
                                     fog_num = 1;
                                 }
@@ -150,6 +176,17 @@ namespace qlqpc::visuals
             }
 
             hook_rb_begin_surface.call(shader, fog_num);
+        }
+
+        // must not be noexcept: hooked engine targets can longjmp via Com_Error
+        void __cdecl hk_rb_fog_pass()
+        {
+            const backend_fog_context fog_ctx = read_backend_fog_context();
+            if (is_non_world_fog_context(fog_ctx.projection_2d, fog_ctx.refdef_rdflags))
+            {
+                return;
+            }
+            hook_rb_fog_pass.call();
         }
 
         int __cdecl hk_rb_surface_lightning_bolt()
@@ -313,8 +350,9 @@ namespace qlqpc::visuals
             }
         }
 
-        const std::array<util::inline_hook_spec, 3> visual_engine_inline_specs{{
+        const std::array<util::inline_hook_spec, 4> visual_engine_inline_specs{{
             { &hook_rb_begin_surface,          game::exe::addr_rb_begin_surface,     reinterpret_cast<void*>(&hk_rb_begin_surface) },
+            { &hook_rb_fog_pass,               game::exe::addr_rb_fog_pass,          reinterpret_cast<void*>(&hk_rb_fog_pass) },
             { &hook_rb_surface_lightning_bolt, game::exe::addr_rb_surface_lightning, reinterpret_cast<void*>(&hk_rb_surface_lightning_bolt) },
             { &hook_fons_draw_text,            game::exe::addr_fons_draw_text,       reinterpret_cast<void*>(&hk_fons_draw_text) },
         }};
